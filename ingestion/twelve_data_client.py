@@ -1,6 +1,7 @@
 """Client for the Twelve Data time_series API."""
 
 import os
+from datetime import date
 
 import requests
 from dotenv import load_dotenv
@@ -20,14 +21,21 @@ def get_api_key() -> str:
     return api_key
 
 
-def fetch_daily_prices(symbol: str, outputsize: int = 5) -> list[dict]:
+def fetch_daily_prices(
+    symbol: str,
+    outputsize: int | None = 5,
+    start_date: date | None = None,
+) -> list[dict]:
     """Return raw daily OHLCV rows for one symbol, newest first."""
     params = {
         "symbol": symbol,
         "interval": "1day",
-        "outputsize": outputsize,
         "apikey": get_api_key(),
     }
+    if outputsize is not None:
+        params["outputsize"] = outputsize
+    if start_date is not None:
+        params["start_date"] = start_date.isoformat()
 
     try:
         response = requests.get(BASE_URL, params=params, timeout=30)
