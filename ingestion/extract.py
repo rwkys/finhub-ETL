@@ -2,6 +2,7 @@
 
 import logging
 import time
+from datetime import date
 
 from ingestion.config import REQUEST_DELAY_SECONDS, TICKERS
 from ingestion.transform import StockPrice, TransformError, transform_rows
@@ -11,7 +12,9 @@ logger = logging.getLogger(__name__)
 
 
 def extract_all(
-    symbols: list[str] = TICKERS, outputsize: int = 5
+    symbols: list[str] = TICKERS,
+    outputsize: int | None = 5,
+    start_date: date | None = None,
 ) -> tuple[list[StockPrice], dict[str, str]]:
     """Return (records, failures). One failing ticker doesn't stop the others."""
     records: list[StockPrice] = []
@@ -23,7 +26,9 @@ def extract_all(
 
         logger.info("Fetching %s", symbol)
         try:
-            raw_rows = fetch_daily_prices(symbol, outputsize=outputsize)
+            raw_rows = fetch_daily_prices(
+                symbol, outputsize=outputsize, start_date=start_date
+            )
             records.extend(transform_rows(symbol, raw_rows))
         except (TwelveDataError, TransformError) as exc:
             logger.error("Failed for %s: %s", symbol, exc)
