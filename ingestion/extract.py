@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections.abc import Mapping
 from datetime import date
 
 from ingestion.config import REQUEST_DELAY_SECONDS, TICKERS
@@ -14,9 +15,13 @@ logger = logging.getLogger(__name__)
 def extract_all(
     symbols: list[str] = TICKERS,
     outputsize: int | None = 5,
-    start_date: date | None = None,
+    start_date: date | Mapping[str, date] | None = None,
 ) -> tuple[list[StockPrice], dict[str, str]]:
-    """Return (records, failures). One failing ticker doesn't stop the others."""
+    """Return (records, failures). One failing ticker doesn't stop the others.
+
+    start_date may be a single date for every ticker, or a dict of
+    {symbol: date} to give each ticker its own start.
+    """
     records: list[StockPrice] = []
     failures: dict[str, str] = {}
 
@@ -24,10 +29,15 @@ def extract_all(
         if index > 0:
             time.sleep(REQUEST_DELAY_SECONDS)
 
+        if isinstance(start_date, Mapping):
+            symbol_start = start_date.get(symbol)
+        else:
+            symbol_start = start_date
+
         logger.info("Fetching %s", symbol)
         try:
             raw_rows = fetch_daily_prices(
-                symbol, outputsize=outputsize, start_date=start_date
+                symbol, outputsize=outputsize, start_date=symbol_start
             )
             records.extend(transform_rows(symbol, raw_rows))
         except (TwelveDataError, TransformError) as exc:
