@@ -22,3 +22,7 @@ htmlcov/
 stock_dbt/target/
 stock_dbt/logs/
 stock_dbt/dbt_packages/
+
+target/
+logs/
+dbt_packages/
