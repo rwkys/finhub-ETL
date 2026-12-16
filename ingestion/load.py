@@ -1,6 +1,7 @@
-"""Load typed price records into PostgreSQL."""
+"""Load typed price records into PostgreSQL and read load state."""
 
 import logging
+from datetime import date
 
 from ingestion.db import get_connection
 from ingestion.transform import StockPrice
@@ -20,6 +21,20 @@ ON CONFLICT (symbol, trade_date) DO UPDATE SET
     volume    = EXCLUDED.volume,
     loaded_at = now()
 """
+
+LATEST_DATES_SQL = """
+SELECT symbol, max(trade_date)
+FROM raw.stock_prices
+GROUP BY symbol
+"""
+
+
+def get_latest_trade_dates() -> dict[str, date]:
+    """Return the most recent stored trade_date for each symbol."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(LATEST_DATES_SQL)
+            return dict(cur.fetchall())
 
 
 def load_prices(records: list[StockPrice]) -> int:
