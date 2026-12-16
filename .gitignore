@@ -18,3 +18,7 @@ venv/
 .pytest_cache/
 .coverage
 htmlcov/
+
+stock_dbt/target/
+stock_dbt/logs/
+stock_dbt/dbt_packages/
