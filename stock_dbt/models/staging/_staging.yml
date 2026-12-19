@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: stg_stock_prices
+    description: One row per ticker per trading day, lightly cleaned from raw.stock_prices.
+    columns:
+      - name: symbol
+        description: Ticker symbol.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL"]
+      - name: trade_date
+        description: Trading day.
+        data_tests:
+          - not_null
+      - name: close_price
+        description: Closing price in USD.
+        data_tests:
+          - not_null
+      - name: volume
+        description: Shares traded that day.
+        data_tests:
+          - not_null
