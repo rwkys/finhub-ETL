@@ -16,3 +16,6 @@ models:
       +materialized: view
     marts:
       +materialized: table
+
+flags:
+  enable_state: false
