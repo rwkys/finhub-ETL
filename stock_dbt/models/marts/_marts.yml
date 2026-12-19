@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: fct_stock_daily
+    description: Daily prices per ticker with daily return and a 20-day moving average.
+    columns:
+      - name: symbol
+        data_tests:
+          - not_null
+      - name: trade_date
+        data_tests:
+          - not_null
+      - name: daily_return
+        description: Close divided by previous close, minus 1. Empty on each ticker's first day.
+      - name: ma_20d
+        description: 20-day moving average of the close. Empty until 20 days of history exist.
