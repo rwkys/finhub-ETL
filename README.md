@@ -1,4 +1,5 @@
 # Stock Market Data Pipeline
+![CI](https://github.com/rwkys/finhub-ETL/actions/workflows/ci.yml/badge.svg)
 
 An end-to-end data pipeline for daily US stock prices. It fetches data from the Twelve Data API, loads it into PostgreSQL, models it with dbt, runs on a schedule in Airflow, and serves a Metabase dashboard. The whole stack runs locally with Docker Compose.
 
