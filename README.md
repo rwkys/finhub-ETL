@@ -22,7 +22,13 @@ flowchart LR
     AF -.->|"dbt run, dbt test"| STG
 ```
 
+## Dashboard
+
+![Stock market overview dashboard in Metabase](docs/images/dashboard.png)
+
 ## Tech stack
+
+| Layer | Tool | Role |
 
 | Layer | Tool | Role |
 |---|---|---|
