@@ -24,6 +24,7 @@ grpcio==1.86.1
 humanize==4.17.0
 idna==3.21
 importlib_metadata==10.2.0
+iniconfig==2.3.1
 isodate==0.7.2
 Jinja2==3.1.6
 joserfc==1.8.0
@@ -46,6 +47,7 @@ packaging==26.4
 pandas==3.1.2
 parsedatetime==2.6
 pathspec==1.0.4
+pluggy==1.7.0
 protobuf==6.33.6
 psycopg==3.3.9
 psycopg-binary==3.3.9
@@ -54,6 +56,7 @@ pycparser==3.12
 pydantic==2.14.4
 pydantic_core==2.50.5
 Pygments==2.21.0
+pytest==9.2.0
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 python-slugify==9.2.1

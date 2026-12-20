@@ -32,7 +32,7 @@ def transform_row(symbol: str, row: dict) -> StockPrice:
             close=Decimal(row["close"]),
             volume=int(row["volume"]),
         )
-    except (KeyError, ValueError, InvalidOperation) as exc:
+    except (KeyError, TypeError, ValueError, InvalidOperation) as exc:
         raise TransformError(
             f"Bad row for {symbol}: {type(exc).__name__} ({row})"
         ) from exc
