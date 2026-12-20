@@ -1,8 +1,45 @@
-Stock market data is messy: missing trading days, duplicate API responses, late-arriving prices. This pipeline ingests daily market data from Finnhub, uses dbt to enforce schema contracts and data quality tests at every layer, and delivers a clean, query-ready fact table to a dashboard — so analysts can trust the numbers without manually verifying them as they deserve.
+# Stock Market Data Pipeline
 
-Every morning, this pipeline has already fetched the previous day's stock data and loaded it into a clean, analysis-ready fact table — no manual exports. It's built to be idempotent and testable: re-running a failed Airflow DAG won't corrupt your data, and dbt tests catch bad rows before they reach the dashboard. Includes a scaling analysis of what breaks first at 10x data volume.
+An end-to-end data pipeline for daily US stock prices. It fetches data from the Twelve Data API, loads it into PostgreSQL, models it with dbt, runs on a schedule in Airflow, and serves a Metabase dashboard. The whole stack runs locally with Docker Compose.
 
-~RW
+The pipeline covers five tickers (AAPL, MSFT, NVDA, AMZN, GOOGL) with about two years of daily OHLCV data (open, high, low, close, volume).
 
-TL;DR:
-End-to-end stock market ETL pipeline using Finnhub, Python, PostgreSQL, Airflow and dbt
+## Architecture
+
+```mermaid
+flowchart LR
+    API["Twelve Data API"] --> ING["Python ingestion<br/>(extract, transform, load)"]
+    ING -->|"upsert"| RAW
+
+    subgraph PG["PostgreSQL"]
+        RAW["raw.stock_prices"] --> STG["dbt_dev.stg_stock_prices<br/>(view)"]
+        STG --> MART["dbt_dev.fct_stock_daily<br/>(table)"]
+    end
+
+    MART --> MB["Metabase dashboard"]
+
+    AF["Airflow DAG<br/>weekdays 23:00 UTC"] -.-> ING
+    AF -.->|"dbt run, dbt test"| STG
+```
+
+## Tech stack
+
+| Layer | Tool | Role |
+|---|---|---|
+| Source | Twelve Data API | Daily OHLCV prices (free tier: 8 calls/min) |
+| Ingestion | Python (requests, psycopg) | Extract, transform, load into the raw table |
+| Storage | PostgreSQL 17 | Raw, staging and mart layers |
+| Transformation | dbt Core + dbt-postgres | Staging view, fact table, data quality tests |
+| Orchestration | Apache Airflow 3 | Daily schedule, retries, task ordering |
+| Dashboard | Metabase | Charts on top of the fact table |
+| Runtime | Docker Compose | Databases, Airflow and Metabase in containers |
+
+## Key design decisions
+
+- **Idempotent loads.** The loader uses `INSERT ... ON CONFLICT (symbol, trade_date) DO UPDATE`, so re-running a load never creates duplicates.
+- **Incremental loading with an overlap.** Each run starts three days before the latest stored date, which overwrites partial or revised rows. A ticker with no data gets a full two-year backfill.
+- **Layered models.** Raw data stays untouched in `raw.stock_prices`. dbt builds a cleaned staging view and a `fct_stock_daily` table with daily returns and a 20-day moving average.
+- **Data quality at the model layer.** dbt tests check for nulls, valid tickers, unique keys, consistent prices and extreme daily returns (the last one warns instead of failing).
+- **Failure handling.** The Airflow DAG runs ingestion, then `dbt run`, then `dbt test`. A failed task stops the chain and is retried twice, five minutes apart.
+- **Least privilege.** Metabase connects through a read-only database user.
+- **No secrets in the repo.** All credentials come from `.env`, which is git-ignored. `.env.example` lists the variables.
