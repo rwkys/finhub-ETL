@@ -50,3 +50,13 @@ flowchart LR
 - **Failure handling.** The Airflow DAG runs ingestion, then `dbt run`, then `dbt test`. A failed task stops the chain and is retried twice, five minutes apart.
 - **Least privilege.** Metabase connects through a read-only database user.
 - **No secrets in the repo.** All credentials come from `.env`, which is git-ignored. `.env.example` lists the variables.
+
+## Limits and scaling
+
+This is a small, local pipeline: 5 tickers, about 2,500 rows. These are the places it would break first as it grows, and what I would change.
+
+- **API quota is the real ceiling.** The free Twelve Data tier allows 8 calls per minute and 800 per day. Ingestion sleeps 8 seconds between tickers to stay under the minute limit, so a run of 5 tickers takes about 40 seconds. Fetching tickers in parallel would not help, because the quota is shared. Going past a few dozen tickers needs a paid plan.
+- **Sequential fetching.** Tickers are fetched one after another, so run time grows linearly with their number. With a higher quota the loop could be parallelised, with a rate limiter to respect the cap.
+- **Row-by-row upserts.** Loading uses `executemany` with `INSERT ... ON CONFLICT DO UPDATE`. That is simple and safe to rerun at this size. For millions of rows the next step would be `COPY` into a staging table followed by a single merge.
+- **Full rebuild of the mart.** `fct_stock_daily` is a table that dbt rebuilds on every run. At this size that is instant. With much more data it should become an incremental model.
+- **Single-node setup.** One Postgres container, Airflow with `LocalExecutor`, and no failure alerts yet. A red DAG run is visible in the Airflow UI but nobody is notified.
