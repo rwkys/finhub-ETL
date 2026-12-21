@@ -60,3 +60,89 @@ This is a small, local pipeline: 5 tickers, about 2,500 rows. These are the plac
 - **Row-by-row upserts.** Loading uses `executemany` with `INSERT ... ON CONFLICT DO UPDATE`. That is simple and safe to rerun at this size. For millions of rows the next step would be `COPY` into a staging table followed by a single merge.
 - **Full rebuild of the mart.** `fct_stock_daily` is a table that dbt rebuilds on every run. At this size that is instant. With much more data it should become an incremental model.
 - **Single-node setup.** One Postgres container, Airflow with `LocalExecutor`, and no failure alerts yet. A red DAG run is visible in the Airflow UI but nobody is notified.
+
+## Getting started
+
+Requirements: Docker Desktop, Python 3.12, Git, and a free [Twelve Data](https://twelvedata.com) API key. The commands are for Windows PowerShell.
+
+**1. Clone and set up Python**
+
+```powershell
+git clone https://github.com/rwkys/finhub-ETL.git
+cd finhub-ETL
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+**2. Create your `.env`**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Fill in every empty value. The comments in `.env.example` say how to generate each secret. Passwords that go into URLs must use letters and digits only. `.env` is gitignored and must never be committed.
+
+**3. Start the database and create the raw table**
+
+```powershell
+docker compose up -d postgres
+Get-Content sql\create_tables.sql | docker compose exec -T postgres psql -U pipeline_user -d stock_market
+```
+
+**4. Load two years of history**
+
+```powershell
+python -m ingestion.main backfill
+```
+
+This takes about a minute because the free API tier allows 8 calls per minute.
+
+**5. Start Airflow and run the pipeline**
+
+```powershell
+docker compose up airflow-init
+docker compose up -d
+```
+
+Open http://localhost:8080, unpause the `stock_market_pipeline` DAG and trigger it. It loads new prices, builds the dbt models (`dbt run`) and checks them (`dbt test`).
+
+**6. Open the dashboard**
+
+After the first successful DAG run, create the read-only user Metabase connects with:
+
+```powershell
+$pw = (Select-String -Path .env -Pattern '^METABASE_READER_PASSWORD=').Line.Split('=', 2)[1]
+Get-Content sql\create_metabase_reader.sql | docker compose exec -T postgres psql -U pipeline_user -d stock_market -v "reader_password=$pw"
+```
+
+Then open http://localhost:3000, finish the Metabase setup, and add a PostgreSQL database with host `postgres`, port `5432`, database `stock_market`, user `metabase_reader` and the password from `.env`. The dashboard itself is stored in Metabase's own database, not in this repo, so you build the charts on top of `dbt_dev.fct_stock_daily` yourself.
+
+**Stopping**
+
+```powershell
+docker compose down
+```
+
+Your data stays in Docker volumes. Do not add `-v` unless you want to delete it.
+
+**Run the tests**
+
+```powershell
+python -m pytest
+```
+
+## Project layout
+
+```text
+.github/workflows/   CI: runs the unit tests on every pull request
+airflow/dags/        Airflow DAG: ingest, dbt run, dbt test
+docker/airflow/      Dockerfile for the Airflow image (includes dbt)
+docs/                example script and dashboard screenshot
+ingestion/           Python: extract, transform, load, entry point
+sql/                 table creation and read-only user scripts
+stock_dbt/           dbt project: staging view, mart table, tests
+tests/               pytest unit tests
+docker-compose.yml   Postgres, Airflow, Metabase
+.env.example         names of the settings you must provide
+```
